@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { toast } from 'sonner';
 import { format, addDays, startOfDay } from 'date-fns';
 import { PaymentMethodSelector } from '../components/PaymentMethodSelector';
+import { trackStartCheckout } from '../utils/snapchatTracking';
 import mascotImg from '../assets/mascot.png';
 import SkyBackground from '../components/theme/SkyBackground';
 import SmilingSun from '../components/theme/SmilingSun';
@@ -26,7 +27,7 @@ import birthdayAccessory from '../assets/mascot-variants/birthday-party.svg';
 
 
 export default function BirthdayPage() {
-  const { isAuthenticated, api } = useAuth();
+  const { isAuthenticated, api, user } = useAuth();
   const { t } = useTranslation();
   const navigate = useNavigate();
   
@@ -173,6 +174,15 @@ export default function BirthdayPage() {
       const lineItems = buildLineItems();
       
       if (paymentMethod === 'card') {
+        await trackStartCheckout({
+          price: amount,
+          currency: 'JOD',
+          itemIds: [selectedSlot.id, selectedTheme.id, ...lineItems.map((item) => item.productId)],
+          itemCategory: 'birthday_booking',
+          numberItems: 1 + lineItems.length,
+          user
+        });
+
         // Online card provider checkout flow
         const response = await api.post('/payments/create-checkout', {
           type: 'birthday',

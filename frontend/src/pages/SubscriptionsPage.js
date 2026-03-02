@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../co
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
+import { trackStartCheckout } from '../utils/snapchatTracking';
 import { PaymentMethodSelector } from '../components/PaymentMethodSelector';
 import mascotImg from '../assets/mascot.png';
 import SkyBackground from '../components/theme/SkyBackground';
@@ -30,7 +31,7 @@ const stripWeekdayRangeFromPlanName = (name = '') =>
 
 
 export default function SubscriptionsPage() {
-  const { isAuthenticated, api } = useAuth();
+  const { isAuthenticated, api, user } = useAuth();
   const { t } = useTranslation();
   const navigate = useNavigate();
   
@@ -91,6 +92,15 @@ export default function SubscriptionsPage() {
       const amount = selectedPlan.price;
       
       if (paymentMethod === 'card') {
+        await trackStartCheckout({
+          price: amount,
+          currency: 'JOD',
+          itemIds: [selectedPlan.id],
+          itemCategory: 'subscription',
+          numberItems: 1,
+          user
+        });
+
         // Online card provider checkout flow
         const response = await api.post('/payments/create-checkout', {
           type: 'subscription',

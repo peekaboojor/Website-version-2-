@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { format, addDays } from 'date-fns';
 import { Clock, Users, Loader2, AlertCircle, Star, Sun, Moon, Check, Cloud, Sparkles } from 'lucide-react';
 import { PaymentMethodSelector } from '../components/PaymentMethodSelector';
+import { trackStartCheckout } from '../utils/snapchatTracking';
 import mascotImg from '../assets/mascot.png';
 
 // Morning pricing constant
@@ -291,6 +292,15 @@ export default function TicketsPage() {
       const lineItems = buildLineItems();
       
       if (paymentMethod === 'card') {
+        await trackStartCheckout({
+          price: amount,
+          currency: 'JOD',
+          itemIds: [selectedSlot.id, ...lineItems.map((item) => item.productId)],
+          itemCategory: 'hourly_booking',
+          numberItems: selectedChildren.length + lineItems.length,
+          user
+        });
+
         // Online card provider checkout flow
         const response = await api.post('/payments/create-checkout', {
           type: 'hourly',
