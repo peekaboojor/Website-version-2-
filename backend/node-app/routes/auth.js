@@ -129,6 +129,20 @@ router.post('/login', async (req, res) => {
     });
   } catch (error) {
     console.error('Login error:', error);
+
+    const dbErrorNames = new Set([
+      'MongoServerSelectionError',
+      'MongooseServerSelectionError',
+      'MongoNetworkError'
+    ]);
+
+    if (dbErrorNames.has(error?.name)) {
+      return res.status(503).json({
+        error: 'Database unavailable',
+        details: 'Unable to reach MongoDB. Please try again shortly.'
+      });
+    }
+
     res.status(500).json({ error: 'Login failed' });
   }
 });

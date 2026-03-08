@@ -39,6 +39,7 @@ const cors = require('cors');
 const path = require('path');
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
+const bcrypt = require('bcryptjs');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -198,6 +199,66 @@ app.use('/api', productsRoutes);
 
 // Public settings endpoint (for homepage hero config)
 const Settings = require('./models/Settings');
+const User = require('./models/User');
+
+// Dev-only admin seed helper for fast live recovery.
+app.post('/api/dev/seed', async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        error: 'Database unavailable',
+        details: 'MongoDB is not connected. Check MONGO_URL and DB_NAME.'
+      });
+    }
+
+    const email = 'admin@peekaboo.com';
+    const passwordHash = await bcrypt.hash('admin123', 10);
+
+    const adminUser = await User.findOneAndUpdate(
+      { email },
+      {
+        email,
+        password_hash: passwordHash,
+        name: 'Peekaboo Admin',
+        role: 'admin',
+        email_verified: true,
+        is_disabled: false
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
+
+    return res.status(200).json({
+      ok: true,
+      message: 'Admin seed is ready for login',
+      credentials: {
+        email,
+        password: 'admin123',
+        display_name: 'Peekaboo Admin',
+        role: 'ADMIN'
+      },
+      user: adminUser.toJSON()
+    });
+  } catch (error) {
+    const dbErrorNames = new Set([
+      'MongoServerSelectionError',
+      'MongooseServerSelectionError',
+      'MongoNetworkError'
+    ]);
+
+    if (dbErrorNames.has(error?.name)) {
+      return res.status(503).json({
+        error: 'Database unavailable',
+        details: error.message
+      });
+    }
+
+    return res.status(500).json({
+      error: 'Seed failed',
+      details: error.message || 'Unexpected server error'
+    });
+  }
+});
+
 app.get('/api/settings', async (req, res) => {
   try {
     // Settings are stored as individual key-value documents

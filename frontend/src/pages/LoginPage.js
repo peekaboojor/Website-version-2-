@@ -14,6 +14,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [verificationError, setVerificationError] = useState(null);
+  const [loginError, setLoginError] = useState(null);
   const [resendLoading, setResendLoading] = useState(false);
   const { login, resendVerificationEmail } = useAuth();
   const navigate = useNavigate();
@@ -22,6 +23,7 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     setVerificationError(null);
+    setLoginError(null);
 
     try {
       const user = await login(email, password);
@@ -39,14 +41,16 @@ export default function LoginPage() {
       }, 100);
     } catch (error) {
       const status = error.response?.status;
-      const errorMessage = error.response?.data?.error 
-        || error.message 
+      const errorMessage = error.response?.data?.error
+        || error.response?.data?.details
+        || error.message
         || 'فشل تسجيل الدخول - تحقق من بيانات الدخول';
-      
+
       // Handle email verification required (403)
       if (status === 403) {
         setVerificationError(errorMessage);
       } else {
+        setLoginError(errorMessage);
         toast.error(errorMessage);
       }
       console.error('Login error:', status, errorMessage);
@@ -111,6 +115,13 @@ export default function LoginPage() {
             </div>
           )}
           
+
+          {loginError && (
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl">
+              <p className="text-red-700 text-sm font-medium">{loginError}</p>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2">
               <Label htmlFor="email">البريد الإلكتروني</Label>
