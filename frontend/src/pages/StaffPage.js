@@ -120,6 +120,9 @@ export default function StaffPage() {
   const [sendingImage, setSendingImage] = useState(false);
   const [togglingOptOut, setTogglingOptOut] = useState(false);
   const [previewImageSrc, setPreviewImageSrc] = useState('');
+  const [conversationBotMode, setConversationBotMode] = useState('bot');
+  const [botModeLoading, setBotModeLoading] = useState(false);
+  const [botModeSaving, setBotModeSaving] = useState(false);
   const imageInputRef = useRef(null);
   const inboxEventsRef = useRef(null);
   const staffPermissions = useMemo(() => ({
@@ -323,6 +326,20 @@ export default function StaffPage() {
     } catch (error) { console.error('Failed to fetch quick replies:', error); }
   }, [api]);
 
+  const fetchConversationBotMode = useCallback(async (waId) => {
+    if (!waId) return;
+    setBotModeLoading(true);
+    try {
+      const response = await api.get(`/staff/inbox/bot-mode/${waId}`);
+      setConversationBotMode(response?.data?.mode === 'human_agent' ? 'human_agent' : 'bot');
+    } catch (error) {
+      console.error('Failed to fetch bot mode:', error);
+      setConversationBotMode('bot');
+    } finally {
+      setBotModeLoading(false);
+    }
+  }, [api]);
+
   const fetchTemplates = useCallback(async () => {
     try {
       const response = await api.get('/templates?status=approved&limit=50');
@@ -338,6 +355,24 @@ export default function StaffPage() {
     setMobileShowThread(true);
     fetchMessages(conv.wa_id);
     fetchCustomerProfile(conv.wa_id);
+    fetchConversationBotMode(conv.wa_id);
+  };
+
+  const handleConversationModeChange = async (mode) => {
+    if (!selectedConversation || !mode || botModeSaving || conversationBotMode === mode) return;
+    setBotModeSaving(true);
+    try {
+      await api.post('/staff/inbox/bot-mode', {
+        wa_id: selectedConversation.wa_id,
+        mode
+      });
+      setConversationBotMode(mode);
+      toast.success(mode === 'human_agent' ? 'تم تحويل المحادثة للوضع البشري' : 'تم تفعيل الرد الآلي لهذه المحادثة');
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'فشل تحديث وضع المحادثة'));
+    } finally {
+      setBotModeSaving(false);
+    }
   };
 
   const handleSendMessage = async () => {
@@ -1134,6 +1169,33 @@ export default function StaffPage() {
                         <MessageSquare className="h-3.5 w-3.5" /> Quick Replies
                       </button>
                     </div>
+                    <div className="px-4 py-2 border-b bg-[#F9FBFF] flex items-center justify-between gap-3">
+                      <p className="text-xs text-gray-500">وضع المحادثة:</p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleConversationModeChange('bot')}
+                          disabled={botModeLoading || botModeSaving}
+                          className={`px-3 py-1 rounded-full text-xs border transition-all ${conversationBotMode === 'bot' ? 'bg-[#66A9E9] text-white border-[#66A9E9]' : 'bg-white text-[#3a7fc1] border-[#66A9E9]/40 hover:bg-[#66A9E9]/10'} disabled:opacity-60`}
+                        >
+                          🤖 البوت
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleConversationModeChange('human_agent')}
+                          disabled={botModeLoading || botModeSaving}
+                          className={`px-3 py-1 rounded-full text-xs border transition-all ${conversationBotMode === 'human_agent' ? 'bg-[#F59E0B] text-white border-[#F59E0B]' : 'bg-white text-amber-700 border-amber-300 hover:bg-amber-50'} disabled:opacity-60`}
+                        >
+                          👤 موظف
+                        </button>
+                      </div>
+                    </div>
+
+                    {conversationBotMode === 'human_agent' && (
+                      <div className="px-4 py-2 bg-amber-50 border-b border-amber-200 text-[11px] text-amber-700">
+                        وضع بشري مفعّل: الرد الآلي متوقف لهذه المحادثة حتى يتم إرجاعها لوضع البوت.
+                      </div>
+                    )}
 
                     <div className="flex-1 overflow-y-auto p-4 space-y-3 inbox-messages-bg">
                       {messages.length === 0 ? (

@@ -6,6 +6,7 @@ const Child = require('../models/Child');
 const HourlyBooking = require('../models/HourlyBooking');
 const BirthdayBooking = require('../models/BirthdayBooking');
 const UserSubscription = require('../models/UserSubscription');
+const Settings = require('../models/Settings');
 const { authMiddleware, staffMiddleware, staffPermissionMiddleware } = require('../middleware/auth');
 const rateLimit = require('express-rate-limit');
 const {
@@ -32,6 +33,7 @@ const uploadMemory = multer({
 
 const router = express.Router();
 const INTERNAL_AUTO_REPLY_MARKER_REGEX = /^auto_trigger_/;
+const BOT_MODE_SETTING_PREFIX = 'whatsapp_inbox_mode_';
 
 const withVisibleInboxMessages = (query = {}) => ({
   ...query,
@@ -164,6 +166,66 @@ const initSse = (res) => {
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
 };
+
+const normalizeBotModeValue = (mode) => (String(mode || '').trim().toLowerCase() === 'human_agent' ? 'human_agent' : 'bot');
+
+const botModeSettingKey = (waId) => `${BOT_MODE_SETTING_PREFIX}${waId}`;
+
+router.get('/bot-mode/:wa_id', async (req, res) => {
+  try {
+    const normalizedWaId = normalizePhoneForWhatsApp(req.params.wa_id);
+    if (!normalizedWaId) {
+      return res.status(400).json({ error: 'Invalid phone number format' });
+    }
+
+    const setting = await Settings.findOne({ key: botModeSettingKey(normalizedWaId) }).lean();
+    const mode = normalizeBotModeValue(setting?.value?.mode);
+    res.json({
+      wa_id: normalizedWaId,
+      mode,
+      updated_at: setting?.updated_at || null
+    });
+  } catch (error) {
+    logger.error({ event: 'inbox_bot_mode_fetch_failed', wa_id: req.params.wa_id, error: error.message }, 'Get bot mode error');
+    res.status(500).json({ error: 'Failed to fetch bot mode' });
+  }
+});
+
+router.post('/bot-mode', async (req, res) => {
+  try {
+    const normalizedWaId = normalizePhoneForWhatsApp(req.body?.wa_id);
+    if (!normalizedWaId) {
+      return res.status(400).json({ error: 'Invalid phone number format' });
+    }
+
+    const mode = normalizeBotModeValue(req.body?.mode);
+    const saved = await Settings.findOneAndUpdate(
+      { key: botModeSettingKey(normalizedWaId) },
+      {
+        $set: {
+          key: botModeSettingKey(normalizedWaId),
+          value: {
+            mode,
+            updated_by_staff_id: req.user?._id || null
+          },
+          updated_at: new Date()
+        }
+      },
+      { upsert: true, new: true }
+    ).lean();
+
+    emitInboxUpdate(normalizedWaId, `bot_mode_${mode}`);
+    res.json({
+      success: true,
+      wa_id: normalizedWaId,
+      mode,
+      updated_at: saved?.updated_at || null
+    });
+  } catch (error) {
+    logger.error({ event: 'inbox_bot_mode_update_failed', wa_id: req.body?.wa_id, error: error.message }, 'Update bot mode error');
+    res.status(500).json({ error: 'Failed to update bot mode' });
+  }
+});
 
 router.get('/conversations', async (req, res) => {
   try {
