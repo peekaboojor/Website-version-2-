@@ -85,7 +85,10 @@ export default function AdminPage() {
     cooldownMinutes: 30,
     footer: 'للحجز المباشر تفضلي عبر الموقع: https://peekaboojor.com/book',
     fallbackReply:
-      'أهلاً وسهلاً 🌷 وصلتنا رسالتك، وفريقنا سيرد عليك بأسرع وقت. إذا حابة، ارسلي (أسعار / موقع / ساعات العمل / عيد ميلاد / اشتراك).'
+      'أهلاً وسهلاً 🌷 وصلتنا رسالتك، وفريقنا سيرد عليك بأسرع وقت. إذا حابة، ارسلي (أسعار / موقع / ساعات العمل / عيد ميلاد / اشتراك).',
+    useAiFallback: false,
+    aiConfidenceThreshold: 0.7,
+    aiMaxReplyChars: 320
   });
   const [savingAutoReply, setSavingAutoReply] = useState(false);
 
@@ -403,7 +406,9 @@ export default function AdminPage() {
     try {
       const payload = {
         ...autoReplyConfig,
-        cooldownMinutes: Number(autoReplyConfig.cooldownMinutes || 30)
+        cooldownMinutes: Number(autoReplyConfig.cooldownMinutes || 30),
+        aiConfidenceThreshold: Number(autoReplyConfig.aiConfidenceThreshold ?? 0.7),
+        aiMaxReplyChars: Number(autoReplyConfig.aiMaxReplyChars || 320)
       };
       const response = await api.put('/admin/whatsapp-auto-reply', payload);
       setAutoReplyConfig(response.data.config || payload);
@@ -2948,6 +2953,42 @@ export default function AdminPage() {
                         onChange={(e) => setAutoReplyConfig(prev => ({ ...prev, fallbackReply: e.target.value }))}
                         className="rounded-xl mt-1 bg-white"
                         rows={3}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <Label className="text-sm">تفعيل fallback بالذكاء الاصطناعي</Label>
+                      <Button
+                        size="sm"
+                        variant={autoReplyConfig.useAiFallback ? 'default' : 'outline'}
+                        onClick={() => setAutoReplyConfig(prev => ({ ...prev, useAiFallback: !prev.useAiFallback }))}
+                        className="rounded-full"
+                      >
+                        {autoReplyConfig.useAiFallback ? 'مفعل' : 'غير مفعل'}
+                      </Button>
+                    </div>
+
+                    <div>
+                      <Label className="text-sm">حد الثقة للرد بالذكاء الاصطناعي (0 - 1)</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={autoReplyConfig.aiConfidenceThreshold ?? 0.7}
+                        onChange={(e) => setAutoReplyConfig(prev => ({ ...prev, aiConfidenceThreshold: e.target.value }))}
+                        className="rounded-xl mt-1 bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <Label className="text-sm">الحد الأقصى لطول رد الذكاء الاصطناعي (حرف)</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        value={autoReplyConfig.aiMaxReplyChars ?? 320}
+                        onChange={(e) => setAutoReplyConfig(prev => ({ ...prev, aiMaxReplyChars: e.target.value }))}
+                        className="rounded-xl mt-1 bg-white"
                       />
                     </div>
 
