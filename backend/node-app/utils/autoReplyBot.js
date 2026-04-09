@@ -649,33 +649,32 @@ const resolveBurstText = async ({ senderWaId, messageId }) => {
   }
 
   const triggerTime = new Date(triggerMessage.timestamp);
-  const evaluationWindowStart = triggerTime;
-  const evaluationWindowEnd = new Date(triggerTime.getTime() + burstWindowMs);
-  const waitMs = Math.max(0, evaluationWindowEnd.getTime() - Date.now());
+  const postTriggerWindowEnd = new Date(triggerTime.getTime() + burstWindowMs);
+  const waitMs = Math.max(0, postTriggerWindowEnd.getTime() - Date.now());
   if (waitMs > 0) await sleep(waitMs);
 
-  const latestInBurst = await WhatsAppMessage.findOne({
+  const finalBurstMessage = await WhatsAppMessage.findOne({
     sender_wa_id: senderWaId,
     direction: 'inbound',
     platform: 'whatsapp',
     message_type: 'text',
-    timestamp: { $gte: evaluationWindowStart, $lte: evaluationWindowEnd }
+    timestamp: { $gte: triggerTime, $lte: postTriggerWindowEnd }
   })
     .sort({ timestamp: -1, _id: -1 })
     .lean();
 
-  if (!latestInBurst || latestInBurst.message_id !== messageId) {
+  if (!finalBurstMessage || finalBurstMessage.message_id !== messageId) {
     return {
       skip: true,
       reason: 'burst_superseded',
       burstText: '',
-      latestMessageId: latestInBurst?.message_id || null
+      latestMessageId: finalBurstMessage?.message_id || null
     };
   }
 
-  // Aggregate around the same evaluated trigger while keeping nearby pre-context.
-  const aggregationWindowStart = new Date(evaluationWindowStart.getTime() - burstWindowMs);
-  const aggregationWindowEnd = evaluationWindowEnd;
+  const finalBurstTime = new Date(finalBurstMessage.timestamp);
+  const aggregationWindowStart = new Date(finalBurstTime.getTime() - burstWindowMs);
+  const aggregationWindowEnd = finalBurstTime;
   const burstMessages = await WhatsAppMessage.find({
     sender_wa_id: senderWaId,
     direction: 'inbound',
