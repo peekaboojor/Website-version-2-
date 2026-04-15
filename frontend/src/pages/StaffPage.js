@@ -149,6 +149,7 @@ export default function StaffPage() {
   const [bulkSending, setBulkSending] = useState(false);
   const [bulkResults, setBulkResults] = useState(null);
   const [approvedTemplates, setApprovedTemplates] = useState([]);
+  const [syncingTemplates, setSyncingTemplates] = useState(false);
   const staffPermissions = useMemo(() => ({
     access_staff_tools: user?.role === 'admin'
       ? true
@@ -846,6 +847,20 @@ export default function StaffPage() {
   useEffect(() => {
     if (showBulkSend && approvedTemplates.length === 0) fetchApprovedTemplates();
   }, [showBulkSend, approvedTemplates.length, fetchApprovedTemplates]);
+
+  const handleSyncTemplates = async () => {
+    setSyncingTemplates(true);
+    try {
+      const response = await api.post('/templates/sync');
+      const syncedCount = Number(response?.data?.synced_count || 0);
+      toast.success(`تمت مزامنة القوالب · ${syncedCount} قالب`);
+      await fetchApprovedTemplates();
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'فشل مزامنة القوالب'));
+    } finally {
+      setSyncingTemplates(false);
+    }
+  };
 
   const handleBulkSend = async () => {
     if (!bulkTemplateName.trim()) { toast.error('اسم القالب مطلوب'); return; }
@@ -1737,9 +1752,24 @@ export default function StaffPage() {
                       <CardTitle className="text-base flex items-center gap-2"><Send className="h-4 w-4 text-primary" /> إرسال جماعي يدوي</CardTitle>
                       <p className="text-xs text-muted-foreground mt-1">أرسل قالب معتمد مباشرة بدون حفظ حملة — حتى 1,000 مستلم</p>
                     </div>
-                    <Button size="sm" variant={showBulkSend ? 'outline' : 'default'} onClick={() => { setShowBulkSend(!showBulkSend); setBulkResults(null); }} className="rounded-full gap-1.5">
-                      {showBulkSend ? <><X className="h-3.5 w-3.5" /> إغلاق</> : <><Send className="h-3.5 w-3.5" /> ابدأ</>}
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleSyncTemplates}
+                        disabled={syncingTemplates}
+                        className="rounded-full gap-1.5"
+                      >
+                        {syncingTemplates ? (
+                          <><Loader2 className="h-3.5 w-3.5 animate-spin" /> جاري المزامنة...</>
+                        ) : (
+                          <><RefreshCw className="h-3.5 w-3.5" /> مزامنة القوالب</>
+                        )}
+                      </Button>
+                      <Button size="sm" variant={showBulkSend ? 'outline' : 'default'} onClick={() => { setShowBulkSend(!showBulkSend); setBulkResults(null); }} className="rounded-full gap-1.5">
+                        {showBulkSend ? <><X className="h-3.5 w-3.5" /> إغلاق</> : <><Send className="h-3.5 w-3.5" /> ابدأ</>}
+                      </Button>
+                    </div>
                   </div>
                 </CardHeader>
                 {showBulkSend && (
