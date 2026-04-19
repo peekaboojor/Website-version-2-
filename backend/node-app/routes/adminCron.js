@@ -110,8 +110,18 @@ router.post('/whatsapp-followup', async (req, res) => {
 
     // Get configurable template name
     const templateSetting = await Settings.findOne({ key: 'whatsapp_followup_template_name' }).lean();
-    const templateName = templateSetting?.value || 'peekaboo_test_campaign';
-    const templateLanguage = req.body?.template_language || 'en';
+    const templateName = (templateSetting?.value || '').trim();
+    const templateLanguage = req.body?.template_language || 'ar';
+
+    if (!templateName) {
+      console.error('FOLLOWUP_CRON_CONFIG_ERROR', {
+        key: 'whatsapp_followup_template_name',
+        error: 'Missing required template setting'
+      });
+      return res.status(500).json({
+        error: 'Missing required setting: whatsapp_followup_template_name'
+      });
+    }
 
     // Find all contacts with an inbound message older than 60 minutes
     // grouped by sender, with the latest inbound message per contact
