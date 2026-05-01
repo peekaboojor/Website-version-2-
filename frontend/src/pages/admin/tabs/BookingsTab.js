@@ -6,7 +6,7 @@ import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { Textarea } from '../../../components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
-import { Loader2, Edit, Trash2, Plus } from 'lucide-react';
+import { Loader2, Edit, Trash2, Plus, QrCode, Info } from 'lucide-react';
 import { format } from 'date-fns';
 
 export default function BookingsTab(props) {
@@ -66,6 +66,22 @@ export default function BookingsTab(props) {
             <CardTitle>Hourly Bookings {activeFilter === 'today' && <Badge className="ml-2 bg-blue-500">Today</Badge>}</CardTitle>
           </CardHeader>
           <CardContent>
+            {/* Operational clarity banner — points staff/admin to the single
+                official activation path. Activation still requires QR scan or
+                manual booking-code verification on the staff scanner; this
+                view only lists bookings and deep-links to that flow. */}
+            <div
+              className="mb-4 flex items-start gap-2 rounded-xl bg-blue-50 border border-blue-200 p-3 text-sm text-blue-900"
+              data-testid="admin-activation-flow-banner"
+            >
+              <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold">مسار التفعيل الرسمي</p>
+                <p className="text-xs leading-relaxed mt-0.5">
+                  يتم تفعيل الجلسات فقط من شاشة الموظفين «تفعيل الجلسات» بعد التحقق من رمز QR أو رمز الحجز. اضغط «افتح شاشة التفعيل» بجانب أي حجز لفتح المسار الرسمي.
+                </p>
+              </div>
+            </div>
             <div className="space-y-3">
               {getFilteredHourlyBookings().map((booking) => (
                 <div key={booking.id} className="flex justify-between items-center p-3 rounded-xl bg-muted/50">
@@ -114,11 +130,15 @@ export default function BookingsTab(props) {
                     {booking.status === 'confirmed' && booking.payment_method && booking.payment_method !== 'card' && (
                       <Button
                         size="sm"
-                        className="h-8 rounded-full"
+                        variant="outline"
+                        className="h-8 rounded-full gap-1.5 border-primary/40 text-primary hover:bg-primary/5"
                         onClick={() => handleActivateHourlySession(booking)}
                         disabled={activatingBookingId === booking.id}
+                        data-testid={`admin-open-activation-${booking.booking_code}`}
+                        title="يفتح شاشة الموظفين «تفعيل الجلسات» — التحقق من QR أو رمز الحجز مطلوب"
                       >
-                        {activatingBookingId === booking.id ? 'Activating...' : 'Activate Session'}
+                        <QrCode className="h-3.5 w-3.5" />
+                        افتح شاشة التفعيل
                       </Button>
                     )}
                   </div>

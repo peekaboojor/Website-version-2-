@@ -862,21 +862,16 @@ export default function AdminLayout() {
     cliq: 'CliQ'
   };
 
-  const handleActivateHourlySession = async (booking) => {
-    if (!booking?.booking_code) {
-      toast.error('Booking code is missing');
-      return;
-    }
-    setActivatingBookingId(booking.id);
-    try {
-      await api.post('/staff/checkin', { booking_code: booking.booking_code });
-      toast.success(`Session activated for ${booking.child?.name || 'child'}`);
-      await fetchHourlyBookings();
-    } catch (error) {
-      toast.error(error.response?.data?.error || 'Failed to activate session');
-    } finally {
-      setActivatingBookingId(null);
-    }
+  // Activation ALWAYS happens through the official staff activation screen,
+  // where QR scan or manual booking-code entry is enforced before a session
+  // can be activated. The admin bookings view intentionally does NOT perform
+  // a direct /staff/checkin call any more — that was an unsafe bypass that
+  // let an admin activate a booking without verifying the customer's QR.
+  // Navigating here keeps one clear, auditable path: /staff?tab=scanner.
+  const handleActivateHourlySession = (booking) => {
+    const params = new URLSearchParams({ tab: 'scanner' });
+    if (booking?.booking_code) params.set('booking_code', booking.booking_code);
+    navigate(`/staff?${params.toString()}`);
   };
 
   const getFilteredBirthdayBookings = () => {
